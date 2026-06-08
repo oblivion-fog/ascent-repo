@@ -429,7 +429,7 @@ class HabitatVis:
                 "seg_map": self.seg_map[env][i],
             }
             if len(self.third_rgb[env]) > 0:
-                frame_args["third_rgb"] = self.third_rgb[env][i], 
+                frame_args["third_rgb"] = self.third_rgb[env][i],
             if len(self.vlm_input[env]) > 0:
                 frame_args["vlm_input"] = self.vlm_input[env][i]
             if len(self.vlm_response[env]) > 0:
@@ -593,7 +593,7 @@ class HabitatVis:
         first_column = np.vstack((rgb_resized, depth_resized))
 
         # 第二列: Segmentation Map (上) 和 object_map (下) # Third RGB (下) 
-        if third_rgb is not None:  
+        if third_rgb is not None:
             third_rgb_resized = resize_to_height(third_rgb, base_height)
             second_column = np.vstack((seg_map_resized, third_rgb_resized))
         elif len(vis_map_imgs_resized) == 3:

@@ -14,6 +14,20 @@ defaults:
   - _self_
 
 habitat:
+  dataset:
+    scenes_dir: "data/datasets/scene_datasets"
+  simulator:
+    agents:
+      main_agent:
+        sim_sensors:
+          rgb_sensor:
+            width: 720
+            height: 640
+            hfov: 60
+          depth_sensor:
+            width: 720
+            height: 640
+            hfov: 60
   environment:
     iterator_options:
       max_scene_repeat_steps: 50000

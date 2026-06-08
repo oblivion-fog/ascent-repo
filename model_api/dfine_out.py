@@ -40,7 +40,7 @@ class DFine(nn.Module):
             cfg.yaml_cfg["HGNetv2"]["pretrained"] = False
 
         # Load checkpoint
-        checkpoint = torch.load(checkpoint_path, map_location="cpu")
+        checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
         state = checkpoint.get("ema", {}).get("module", checkpoint.get("model"))
         
         # Build and convert model to deploy mode

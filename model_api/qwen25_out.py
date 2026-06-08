@@ -28,12 +28,12 @@ def set_seed(seed: int):
 class QWen2_5:
     """QWen2_5 Image-Text Matching model using transformers."""
 
-    def __init__(self, model_name: str = "pretrained_weights/Qwen2.5-7b", device: str = None, seed: int = 2025) -> None: 
+    def __init__(self, model_name: str = "pretrained_weights/Qwen2.5-7B", device: str = None, seed: int = 2025) -> None:
         """
         初始化QWen2.5模型。
 
         :param model_name: 模型名称或路径
-        :param device: 设备（cuda 或 cpu）
+        :param device: 设备（cuda 或 cpu，None 则使用 device_map="auto" 多卡分布）
         """
         set_seed(seed)
 
@@ -43,23 +43,29 @@ class QWen2_5:
         self.device = device
 
         # 加载模型和分词器
-        print(f"Loading model {model_name}...")
+        # 使用 device_map="auto" 将模型分布在多张 GPU 上，避免单卡显存不足
+        print(f"Loading model {model_name}（device_map=auto，多卡分布）...")
         self.model = AutoModelForCausalLM.from_pretrained(
             model_name,
             torch_dtype=torch.bfloat16,  # 使用 bfloat16 精度
-            device_map={"": self.device},          # 自动分配到可用设备
+            device_map="auto",           # 自动分布到多张可见 GPU
             trust_remote_code=True,      # 信任远程代码
+            low_cpu_mem_usage=True,      # 减少 CPU 内存占用
         ).eval()
+        # 获取模型输入设备（embedding 层所在设备）
+        self.model_device = next(self.model.parameters()).device
         self.tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)
-        self.tokenizer.device = self.device  # 确保 tokenizer 知晓设备
+        self.tokenizer.device = self.model_device  # 确保 tokenizer 知晓设备
+        # 限制上下文窗口长度以减少显存占用（7B 模型在 16GB GPU 上需要此限制）
+        self.tokenizer.model_max_length = 4096
         print(f"Model max sequence length: {self.tokenizer.model_max_length}")
         print("Model and tokenizer loaded!")
         # 关键修改4：验证设备一致性
-        print(f"Model device: {next(self.model.parameters()).device}")
-        print(f"Target device: {self.device}")
+        print(f"Model input device: {self.model_device}")
+        print(f"Model device map: {self.model.hf_device_map}")
         # 修改生成配置，确保结果稳定
         self.generation_config = dict(
-            max_new_tokens=512,  # 最大生成 token 数
+            max_new_tokens=256,  # 最大生成 token 数（多卡时可以有更多显存余量）
             do_sample=False,      # 关闭随机采样
             temperature=0,        # 温度设置为 0，确保确定性输出
             top_p=1.0,            # top-p 采样设置为 1.0
@@ -78,14 +84,14 @@ class QWen2_5:
             add_generation_prompt=True
         )
 
-        # 准备模型输入
-        model_inputs = self.tokenizer([text], return_tensors="pt").to(self.device)
-        # 关键修改6：添加同步点
-        torch.cuda.synchronize(self.device)
+        # 准备模型输入（accelerate 会自动处理多卡设备放置）
+        model_inputs = self.tokenizer([text], return_tensors="pt").to(self.model_device)
+        # 清除碎片显存，为推理腾出空间
+        torch.cuda.synchronize()
+        torch.cuda.empty_cache()
         # 生成文本
         generated_ids = self.model.generate(
             **model_inputs,
-            # max_new_tokens=512,
             **self.generation_config
         )
 

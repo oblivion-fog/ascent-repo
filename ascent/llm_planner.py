@@ -214,7 +214,9 @@ class Ascent_LLM_Planner:
         best_frontier_idx = 0 # 默认值
 
         # 多楼层决策
-        if floor_num[env] > 1 and num_steps[env] - self.multi_floor_ask_step[env] >= MULTI_FLOOR_ASK_STEP_THRESHOLD and obstacle_map[env]._floor_num_steps >= FLOOR_EXP_STEP_THRESHOLD and use_multi_floor:
+        # 从 obstacle_map_list 计算实际楼层数（LLM planner 的 floor_num 可能未同步）
+        actual_floor_num = len(obstacle_map_list[env]) if obstacle_map_list and env < len(obstacle_map_list) else floor_num[env]
+        if actual_floor_num > 1 and num_steps[env] - self.multi_floor_ask_step[env] >= MULTI_FLOOR_ASK_STEP_THRESHOLD and obstacle_map[env]._floor_num_steps >= FLOOR_EXP_STEP_THRESHOLD and use_multi_floor:
             self.multi_floor_ask_step[env] = num_steps[env]
             multi_floor_prompt = self._prepare_multiple_floor_prompt(target_object_category, env, cur_floor_index, obstacle_map_list, object_map_list)
             print(f"## Multi-floor Prompt: {multi_floor_prompt}")
@@ -311,7 +313,7 @@ class Ascent_LLM_Planner:
                 else:
                     # Extract Reason
                     reason = response_dict.get("Reason", "N/A")
-                    
+
                     # Form the response string
                     if reason != "N/A":
                         response_str = f"Area Index: {index}. Reason: {reason}"
@@ -319,7 +321,7 @@ class Ascent_LLM_Planner:
                         print(f"## Single-floor Response:\n{response_str}")
                     else:
                         print(f"Index: {index}")
-                    
+
                     # Convert index to integer and validate
                     try:
                         index_int = int(index)
@@ -333,7 +335,7 @@ class Ascent_LLM_Planner:
                         else:
                             logging.warning(f"Index ({index_int}) is out of valid range: 1 to {len(frontier_index_list)}")
                             temp_frontier_index = 0
-        
+
         return frontier_index_list[temp_frontier_index]
 
     def get_room_probabilities(self, target_object_category: str):
@@ -381,17 +383,17 @@ class Ascent_LLM_Planner:
         """
         if df is None or target_object_category not in df.index:
             return {i: 0.0 for i in range(1, total_floor + 1)}
-        
+
         probabilities = {}
         max_possible_floor = 0
-        
+
         # 首先确定表格中存在的最大楼层数
         for col in df.columns:
             if col.startswith("train_floor"):
                 current_floor = int(col.split('_')[1])
                 if current_floor > max_possible_floor:
                     max_possible_floor = current_floor
-        
+
         # 处理两种情况：请求楼层数超过表格最大支持或正常情况
         if total_floor > max_possible_floor:
             # 只处理表格中存在的楼层
@@ -403,7 +405,7 @@ class Ascent_LLM_Planner:
             for y in range(1, total_floor + 1):
                 col_name = f"train_floor{total_floor}_{y}"
                 probabilities[y] = df.set_index("category").at[target_object_category, col_name] if col_name in df else 0.0
-        
+
         return probabilities
     
     def _prepare_single_floor_prompt(self, target_object_category, env, obstacle_map, object_map):
