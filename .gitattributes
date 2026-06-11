@@ -1,0 +1,4 @@
+*.zip filter=lfs diff=lfs merge=lfs -text
+pretrained_weights.zip filter=lfs diff=lfs merge=lfs -text
+data/MatterPort3D.zip filter=lfs diff=lfs merge=lfs -text
+output.zip filter=lfs diff=lfs merge=lfs -text
